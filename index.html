@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>🌙 Dream Doodle Board 🖍️</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body { 
+      background:#0b0b1d; 
+      display:flex; 
+      flex-direction:column; 
+      align-items:center; 
+      margin:0; 
+      padding:0; 
+      font-family: 'Poppins', sans-serif;
+    }
+    h2 { color:#fff; margin:15px; }
+    canvas { 
+      background:#1a1a3d; 
+      border:3px solid #fff; 
+      border-radius:12px; 
+      margin:10px 0; 
+      touch-action: none;
+    }
+    .controls {
+      display:flex;
+      flex-wrap:wrap;
+      justify-content:center;
+      gap:10px;
+      margin:15px 0;
+      width:95%;
+    }
+    button, input[type="range"] {
+      padding:10px 16px;
+      border:none;
+      border-radius:10px;
+      font-size:0.9rem;
+      cursor:pointer;
+      color:#fff;
+      flex:1 1 auto;
+      min-width:120px;
+      transition:0.2s;
+    }
+    button:hover { transform:scale(1.05); }
+    #starsBtn { background:#ff9bd2; }
+    #clearBtn { background:#f87171; }
+    #saveBtn { background:#34d399; }
+    #replayBtn { background:#60a5fa; }
+    #downloadReplayBtn { background:#a78bfa; }
+    input[type="range"] {
+      -webkit-appearance: none;
+      background:#4b5563;
+      height:8px;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width:18px; height:18px;
+      border-radius:50%;
+      background:#ff9bd2;
+      cursor:pointer;
+    }
+  </style>
+</head>
+<body>
+  <h2>🌙 Dream Doodle Board 🖍️</h2>
+  <canvas id="board" width="600" height="400"></canvas>
+  
+  <div class="controls">
+    <button id="starsBtn">✨ Sprinkle Stars</button>
+    <input type="range" id="brushSize" min="2" max="30" value="5">
+    <button id="clearBtn">🗑️ Clear</button>
+    <button id="saveBtn">💾 Save PNG</button>
+    <button id="replayBtn">▶️ Replay</button>
+    <button id="downloadReplayBtn">⬇️ Download Replay</button>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("board");
+    const ctx = canvas.getContext("2d");
+    let drawing = false;
+    let brushSize = 5;
+    let actions = []; // record strokes for replay
+    let replayChunks = []; // for video recording
+
+    function getRandomColor() {
+      const colors=["#ff9bd2","#a5f5d0","#f9ffb0","#9ad0ff","#d8b4ff"];
+      return colors[Math.floor(Math.random()*colors.length)];
+    }
+
+    function draw(x,y) {
+      ctx.fillStyle = getRandomColor();
+      ctx.beginPath();
+      ctx.arc(x,y,brushSize,0,Math.PI*2);
+      ctx.fill();
+      actions.push({x,y,size:brushSize,color:ctx.fillStyle});
+    }
+
+    // Mouse + Touch events
+    function startDraw(e){
+      drawing = true;
+      draw(getX(e), getY(e));
+    }
+    function endDraw(){ drawing = false; }
+    function moveDraw(e){
+      if(!drawing) return;
+      draw(getX(e), getY(e));
+    }
+
+    function getX(e){ return e.touches ? e.touches[0].clientX - canvas.getBoundingClientRect().left : e.offsetX; }
+    function getY(e){ return e.touches ? e.touches[0].clientY - canvas.getBoundingClientRect().top : e.offsetY; }
+
+    canvas.addEventListener("mousedown", startDraw);
+    canvas.addEventListener("mouseup", endDraw);
+    canvas.addEventListener("mousemove", moveDraw);
+    canvas.addEventListener("touchstart", startDraw);
+    canvas.addEventListener("touchend", endDraw);
+    canvas.addEventListener("touchmove", moveDraw);
+
+    document.getElementById("brushSize").addEventListener("input", e=>{
+      brushSize = e.target.value;
+    });
+
+    document.getElementById("clearBtn").onclick = ()=>{
+      ctx.fillStyle="#1a1a3d";
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+      actions=[];
+    };
+
+    document.getElementById("starsBtn").onclick=()=>{
+      for(let i=0;i<50;i++){
+        ctx.fillStyle="white";
+        ctx.beginPath();
+        ctx.arc(Math.random()*canvas.width,Math.random()*canvas.height,2,0,Math.PI*2);
+        ctx.fill();
+      }
+    };
+
+    document.getElementById("saveBtn").onclick = ()=>{
+      const link=document.createElement("a");
+      link.download="dream-doodle.png";
+      link.href=canvas.toDataURL("image/png");
+      link.click();
+    };
+
+    // Replay
+    document.getElementById("replayBtn").onclick=()=>{
+      ctx.fillStyle="#1a1a3d";
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+      let i=0;
+      const interval=setInterval(()=>{
+        if(i>=actions.length){ clearInterval(interval); return;}
+        let a=actions[i];
+        ctx.fillStyle=a.color;
+        ctx.beginPath();
+        ctx.arc(a.x,a.y,a.size,0,Math.PI*2);
+        ctx.fill();
+        i++;
+      },50);
+    };
+
+    // Record replay + Download
+    document.getElementById("downloadReplayBtn").onclick=()=>{
+      let stream = canvas.captureStream(30); // 30 fps
+      let recorder = new MediaRecorder(stream);
+      replayChunks=[];
+      recorder.ondataavailable=e=>replayChunks.push(e.data);
+      recorder.onstop=()=>{
+        let blob=new Blob(replayChunks,{type:"video/webm"});
+        let url=URL.createObjectURL(blob);
+        let a=document.createElement("a");
+        a.href=url;
+        a.download="dream-doodle-replay.webm";
+        a.click();
+      };
+      recorder.start();
+      // play replay while recording
+      ctx.fillStyle="#1a1a3d";
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+      let i=0;
+      const interval=setInterval(()=>{
+        if(i>=actions.length){
+          clearInterval(interval);
+          recorder.stop();
+          return;
+        }
+        let a=actions[i];
+        ctx.fillStyle=a.color;
+        ctx.beginPath();
+        ctx.arc(a.x,a.y,a.size,0,Math.PI*2);
+        ctx.fill();
+        i++;
+      },50);
+    };
+
+    // Init background
+    ctx.fillStyle="#1a1a3d";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+  </script>
+</body>
+</html>
